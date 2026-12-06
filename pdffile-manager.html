@@ -2529,16 +2529,80 @@ if(__exports != exports)module.exports = exports;return module.exports}));
 
 
     window.PDFEncryptLib = { encryptPdf: encryptPdf, decryptPdf: decryptPdf, changePdfPassword: changePdfPassword, DEFAULT_PERMISSIONS: DEFAULT_PERMISSIONS };
-
 }());
-
 (function AscendPDFfileManager() {
     'use strict';
 
     const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
 
     const wrap = document.getElementById('pf-wrap');
-    const i18n = JSON.parse(wrap.dataset.i18n);
+    const i18n = {
+        "merge_ok": "✓ Done - merged PDF downloaded.",
+        "merge_error_min": "Please add at least 2 PDF files.",
+        "error_encrypted": "This PDF is password-protected. Remove the password first in the Security tab, then try again.",
+        "split_ok": "✓ Done - {count} PDFs downloaded.",
+        "split_error_no_file": "Please select a PDF file first.",
+        "split_error_range": "Invalid page range. Use format: 1-3, 5, 7-9",
+        "convert_ok": "✓ Done - PDF downloaded.",
+        "convert_error_no_file": "Please select a file first.",
+        "security_btn_protect": "Protect PDF",
+        "security_btn_change": "Change password",
+        "security_btn_remove": "Remove protection",
+        "security_btn_sign": "Sign PDF",
+        "security_ok_protect": "✓ Done - protected PDF downloaded.",
+        "security_ok_change": "✓ Done - PDF with new password downloaded.",
+        "security_ok_remove": "✓ Done - unprotected PDF downloaded.",
+        "security_ok_sign": "✓ Done - signed PDF downloaded.",
+        "security_error_no_file": "Please select a PDF file first.",
+        "security_error_no_pwd": "Please enter a password.",
+        "security_error_mismatch": "Passwords do not match.",
+        "security_error_wrong_pwd": "Wrong password or file is not password-protected.",
+        "file_pages": "{n} pages",
+        "file_page": "1 page",
+        "btn_remove": "×",
+        "sign_no_key_title": "Signing key required",
+        "sign_no_key_body": "To sign PDFs you need a key pair. Generate one now or upload an existing .p12 file.",
+        "sign_btn_generate": "Generate new key",
+        "sign_btn_upload_p12": "Upload .p12",
+        "sign_gen_name_label": "Your name",
+        "sign_gen_name_placeholder": "e.g. Jane Doe",
+        "sign_gen_p12_pwd_label": "Password for the .p12 file",
+        "sign_error_no_p12_pwd": "Please enter a password for the .p12 file.",
+        "sign_gen_btn": "Generate key pair",
+        "sign_gen_generating": "Generating key pair...",
+        "sign_gen_done": "Key pair generated.",
+        "sign_download_p12": "Download .p12 (backup)",
+        "sign_download_csr": "Download CSR (for CA)",
+        "sign_store_prompt": "Store key in this browser for future use?",
+        "sign_store_yes": "Yes, store it",
+        "sign_store_no": "No thanks",
+        "sign_store_pwd_label": "Set a password to protect the stored key",
+        "sign_store_pwd_placeholder": "Password",
+        "sign_store_btn": "Save to browser",
+        "sign_stored_ok": "✓ Key stored in browser.",
+        "sign_key_found": "Stored key found",
+        "sign_key_valid_until": "Valid until {date}",
+        "sign_key_pwd_label": "Password",
+        "sign_key_pwd_placeholder": "Enter password to unlock",
+        "sign_key_unlock_btn": "Unlock & sign",
+        "sign_key_manage": "Manage key",
+        "sign_key_redownload": "Download .p12 again",
+        "sign_key_export_csr": "Export CSR",
+        "sign_key_delete": "Delete stored key",
+        "sign_key_deleted": "Key deleted from browser.",
+        "sign_p12_drop": "Drop .p12 file here",
+        "sign_p12_drop_hint": "or click to select",
+        "sign_p12_pwd_label": "Password",
+        "sign_p12_btn": "Load key",
+        "sign_p12_store_ask": "Store this key in browser for next time?",
+        "sign_p12_store_pwd": "Set a browser password for this key",
+        "sign_error_no_name": "Please enter your name.",
+        "sign_error_no_pwd": "Please enter a password.",
+        "sign_error_wrong_pwd": "Wrong password.",
+        "sign_error_p12": "Could not load .p12 file. Wrong password?",
+        "sign_ok": "✓ Done - signed PDF downloaded.",
+        "sign_error_no_pdf": "Please select a PDF to sign."
+    };
 
     function uint8ToBinaryString(u8) {
         var chunk = 8192, s = '';
@@ -2719,7 +2783,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
             download(bytes, 'merged.pdf');
             showStatus(mergeStatus, t('merge_ok'), false);
         } catch (err) {
-            showStatus(mergeStatus, err.message, true);
+            showStatus(mergeStatus, /encrypted/i.test(err.message) ? t('error_encrypted') : err.message, true);
         }
     });
 
@@ -2817,7 +2881,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
 
             showStatus(splitStatus, t('split_ok', { count: pageIndices.length }), false);
         } catch (err) {
-            showStatus(splitStatus, err.message, true);
+            showStatus(splitStatus, /encrypted/i.test(err.message) ? t('error_encrypted') : err.message, true);
         }
     });
 
@@ -2939,8 +3003,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
                 drawLines([tok.text.replace(/\n/g, ' ')], fontReg, 11, rgb(0,0,0));
                 gap(6);
             } else if (tok.type === 'list') {
-                tok.items.forEach(function(item) {
-                    var prefix = tok.ordered ? '' : '• ';
+                tok.items.forEach(function(item, n) {
+                    var prefix = tok.ordered ? ((tok.start || 1) + n) + '. ' : '• ';
                     drawLines([prefix + item.text.replace(/\n/g, ' ')], fontReg, 11, rgb(0,0,0), 12);
                 });
                 gap(6);
@@ -2958,6 +3022,24 @@ if(__exports != exports)module.exports = exports;return module.exports}));
                     y -= lineH;
                 });
                 y -= 8;
+                gap(6);
+            } else if (tok.type === 'blockquote') {
+                drawLines([tok.text.replace(/\n/g, ' ')], fontReg, 11, rgb(0.3,0.3,0.3), 12);
+                gap(6);
+            } else if (tok.type === 'table') {
+                var colW = (pageW - margin * 2) / tok.header.length;
+                [tok.header].concat(tok.rows).forEach(function(row, r) {
+                    var f     = r === 0 ? fontBold : fontReg;
+                    var cells = row.map(function(c) { return wrapLines(c.text, f, 11, colW - 8); });
+                    var n     = Math.max.apply(null, cells.map(function(c) { return c.length; }));
+                    if (y - n * 16.5 < margin) newPage();
+                    cells.forEach(function(cl, c) {
+                        cl.forEach(function(wl, k) {
+                            if (wl !== '') page.drawText(wl, { x: margin + c * colW, y: y - k * 16.5, size: 11, font: f, color: rgb(0,0,0) });
+                        });
+                    });
+                    y -= n * 16.5;
+                });
                 gap(6);
             } else if (tok.type === 'hr') {
                 gap(8);
@@ -3222,22 +3304,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
         var signerName  = getCN(cert);
         var now         = new Date();
 
-        var p7 = forge.pkcs7.createSignedData();
-        p7.content = forge.util.createBuffer(uint8ToBinaryString(new Uint8Array(pdfBytes)));
-        p7.addCertificate(cert);
-        p7.addSigner({
-            key: privateKey,
-            certificate: cert,
-            digestAlgorithm: forge.pki.oids.sha256,
-            authenticatedAttributes: [
-                { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
-                { type: forge.pki.oids.messageDigest },
-                { type: forge.pki.oids.signingTime, value: now }
-            ]
-        });
-        p7.sign({ detached: true });
-        var p7Bytes = forge.util.binary.raw.decode(forge.asn1.toDer(p7.toAsn1()).getBytes());
-
+        // Draw the visible stamp first: the signature below must cover exactly
+        // the bytes the user downloads, otherwise it cannot be verified.
         var pdfDoc   = await PDFDocument.load(pdfBytes);
         var font     = await pdfDoc.embedFont(StandardFonts.Helvetica);
         var fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -3258,8 +3326,25 @@ if(__exports != exports)module.exports = exports;return module.exports}));
             { x: 44, y: 48, size: 8, font: font, color: rgb(0.4, 0.4, 0.4) });
         lastPage.drawText('* Self-signed certificate - import .crt to verify in Adobe Acrobat',
             { x: 44, y: 36, size: 8, font: font, color: rgb(0.55, 0.45, 0.1) });
+        var stampedBytes = await pdfDoc.save();
 
-        return { pdfBytes: await pdfDoc.save(), p7Bytes: p7Bytes };
+        var p7 = forge.pkcs7.createSignedData();
+        p7.content = forge.util.createBuffer(uint8ToBinaryString(stampedBytes));
+        p7.addCertificate(cert);
+        p7.addSigner({
+            key: privateKey,
+            certificate: cert,
+            digestAlgorithm: forge.pki.oids.sha256,
+            authenticatedAttributes: [
+                { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+                { type: forge.pki.oids.messageDigest },
+                { type: forge.pki.oids.signingTime, value: now }
+            ]
+        });
+        p7.sign({ detached: true });
+        var p7Bytes = forge.util.binary.raw.decode(forge.asn1.toDer(p7.toAsn1()).getBytes());
+
+        return { pdfBytes: stampedBytes, p7Bytes: p7Bytes };
     }
 
     function renderSignUI(db) {
@@ -3326,7 +3411,9 @@ if(__exports != exports)module.exports = exports;return module.exports}));
             redownBtn.className = 'pf-btn pf-btn--ghost pf-btn--sm';
             redownBtn.textContent = i18n['sign_key_redownload'] || 'Download .p12';
             redownBtn.addEventListener('click', function() {
-                var p12 = exportP12({ privateKey: signState.privateKey }, signState.cert, '');
+                var p12Pwd = window.prompt(i18n['sign_gen_p12_pwd_label'] || 'Password for the .p12 file');
+                if (!p12Pwd) return;
+                var p12 = exportP12({ privateKey: signState.privateKey }, signState.cert, p12Pwd);
                 download(p12, 'signing-key.p12', 'application/x-pkcs12');
             });
 
@@ -3403,6 +3490,14 @@ if(__exports != exports)module.exports = exports;return module.exports}));
         nameInput.placeholder = i18n['sign_gen_name_placeholder'] || 'e.g. Jane Doe';
         nameInput.style.marginBottom = '0.75rem';
 
+        var pwdLabel = document.createElement('label');
+        pwdLabel.className = 'pf-label';
+        pwdLabel.textContent = i18n['sign_gen_p12_pwd_label'] || 'Password for the .p12 file';
+        var pwdInput = document.createElement('input');
+        pwdInput.className = 'pf-input'; pwdInput.type = 'password';
+        pwdInput.autocomplete = 'new-password';
+        pwdInput.style.marginBottom = '0.75rem';
+
         var genBtn = document.createElement('button');
         genBtn.className = 'pf-btn pf-btn--primary';
         genBtn.textContent = i18n['sign_gen_btn'] || 'Generate';
@@ -3412,6 +3507,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
 
         genBtn.addEventListener('click', async function() {
             if (!nameInput.value.trim()) { showStatus(status, t('sign_error_no_name'), true); return; }
+            if (!pwdInput.value) { showStatus(status, t('sign_error_no_p12_pwd'), true); return; }
+            var p12Pwd = pwdInput.value;
             genBtn.disabled = true;
             genBtn.textContent = i18n['sign_gen_generating'] || 'Generating...';
             status.hidden = true;
@@ -3420,8 +3517,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
                 var result = await generateKeypair(nameInput.value.trim());
                 var validUntil = result.cert.validity.notAfter.toISOString().slice(0, 10);
 
-                // Auto-download .p12 (no password for initial download)
-                var p12Bytes = exportP12(result.keypair, result.cert, '');
+                // Auto-download .p12, protected with the entered password
+                var p12Bytes = exportP12(result.keypair, result.cert, p12Pwd);
                 download(p12Bytes, 'signing-key.p12', 'application/x-pkcs12');
 
                 showStatus(status, i18n['sign_gen_done'] || 'Done.', false);
@@ -3439,7 +3536,7 @@ if(__exports != exports)module.exports = exports;return module.exports}));
                 p12Btn.className = 'pf-btn pf-btn--ghost pf-btn--sm';
                 p12Btn.textContent = i18n['sign_download_p12'] || 'Download .p12';
                 p12Btn.addEventListener('click', function() {
-                    var bytes = exportP12(result.keypair, result.cert, '');
+                    var bytes = exportP12(result.keypair, result.cert, p12Pwd);
                     download(bytes, 'signing-key.p12', 'application/x-pkcs12');
                 });
 
@@ -3465,6 +3562,8 @@ if(__exports != exports)module.exports = exports;return module.exports}));
 
         box.appendChild(nameLabel);
         box.appendChild(nameInput);
+        box.appendChild(pwdLabel);
+        box.appendChild(pwdInput);
         box.appendChild(genBtn);
         box.appendChild(status);
     }
