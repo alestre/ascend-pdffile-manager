@@ -27,7 +27,7 @@ A hosted version with additional languages is available at [ascend-digital.net/t
 | TypeScript runtime helpers (bundled in pdf-lib) | - | Apache 2.0 |
 | [marked](https://github.com/markedjs/marked) | 18.0.6 | MIT |
 | [node-forge](https://github.com/digitalbazaar/forge) | 1.4.0 | BSD 3-Clause |
-| [pdf-encrypt-lib](https://codeberg.org/alestre/pdf-encrypt-lib) | 0.1.10 | MIT |
+| [pdf-encrypt-lib](https://codeberg.org/alestre/pdf-encrypt-lib) | 0.1.11 | MIT |
 
 Full license texts are in [NOTICES](./NOTICES).
 
